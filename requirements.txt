@@ -8,3 +8,4 @@ imageio
 imageio-ffmpeg
 opencv-python-headless
 gradio>=4.44.0,<6.0
+edge-tts>=6.1.12

@@ -1,34 +1,36 @@
-"""Model registry. All models are open-source and free to download from Hugging Face."""
+"""Model registry. All models are open-source and free to download from Hugging Face.
+
+sizes: (width, height) per orientation. Wan needs multiples of 16, LTX multiples of 32.
+CogVideoX-2B is trained on 720x480 only, so only landscape is offered for it.
+"""
 
 MODELS = {
     "wan-1.3b": {
-        "label": "Wan 2.1 (1.3B) - الأفضل جودة/سرعة، يشتغل على ~8GB VRAM",
+        "label": "Wan 2.1 (1.3B) - جودة عالية، محتاج جهاز/كارت قوي",
         "repo": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
-        "width": 832,
-        "height": 480,
+        "sizes": {"landscape": (832, 480), "portrait": (480, 832), "square": (576, 576)},
         "frames": 49,
         "fps": 15,
         "steps": 30,
         "guidance": 5.0,
     },
     "ltx-video": {
-        "label": "LTX-Video - سريع جدًا، فيديو بجودة كويسة",
+        "label": "LTX-Video - سريع، فيديو بجودة كويسة",
         "repo": "Lightricks/LTX-Video",
-        "width": 704,
-        "height": 480,
+        "sizes": {"landscape": (704, 480), "portrait": (480, 704), "square": (512, 512)},
         "frames": 97,
         "fps": 24,
         "steps": 40,
         "guidance": 3.0,
     },
     "cogvideox-2b": {
-        "label": "CogVideoX (2B) - أخف موديل، مناسب للكروت الضعيفة",
+        "label": "CogVideoX (2B) - الأنسب لكارت T4 في Colab (عرضي بس)",
         "repo": "THUDM/CogVideoX-2b",
-        "width": 720,
-        "height": 480,
+        "sizes": {"landscape": (720, 480)},
         "frames": 49,
+        "max_frames": 49,
         "fps": 8,
-        "steps": 40,
+        "steps": 30,
         "guidance": 6.0,
     },
 }

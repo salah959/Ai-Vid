@@ -5,6 +5,7 @@ import gradio as gr
 
 from aivid.generator import VideoGenerator
 from aivid.models import MODELS, DEFAULT_NEGATIVE
+from aivid.voice import VOICES, synthesize
 
 gen = VideoGenerator()
 CHOICES = [(v["label"], k) for k, v in MODELS.items()]
@@ -133,6 +134,8 @@ TIPS = """
   • اكتب الوصف بالإنجليزي وكون تفصيلي: <b>الشخصية + الحركة + الإضاءة + زاوية الكاميرا</b>.<br>
   • أضف كلمات زي <b>cinematic, 4k, slow motion, golden hour</b> لجودة أعلى.<br>
   • لو الذاكرة خلصت: قلل عدد الفريمات أو اختار موديل <b>CogVideoX</b>.<br>
+  • اختار <b>طولي</b> للريلز/تيك توك و<b>عرضي</b> لليوتيوب.<br>
+  • فعّل <b>التعليق الصوتي العربي</b> واكتب الكلام اللي الصوت هيقوله.<br>
   • أول مرة بتحمّل الموديل من الإنترنت (مرة واحدة بس).
 </div>
 """
@@ -148,11 +151,44 @@ FOOT = """
 
 FORCE_DARK = "() => { document.body.classList.add('dark'); }"
 
+ORIENTATIONS = [("🖥️ عرضي (16:9)", "landscape"), ("📱 طولي (9:16)", "portrait"), ("⬛ مربع (1:1)", "square")]
+VOICE_CHOICES = [(label, key) for key, label in VOICES.items()]
 
-def run(model_key, prompt, negative, steps, frames, seed, progress=gr.Progress()):
+
+def default_model():
+    """T4-class GPUs (compute capability < 8) do best with CogVideoX; stronger cards get Wan."""
     try:
-        return gen.generate(model_key, prompt, negative, steps, frames, seed, progress)
+        import torch
+
+        if torch.cuda.is_available() and torch.cuda.get_device_capability()[0] < 8:
+            return "cogvideox-2b"
+    except Exception:
+        pass
+    return "wan-1.3b"
+
+
+DEFAULT = default_model()
+
+
+def run(model_key, orientation, prompt, negative, steps, frames, seed,
+        speech, voice, rate, pitch, progress=gr.Progress()):
+    if orientation not in MODELS[model_key]["sizes"]:
+        gr.Warning("الموديل ده بيدعم الشكل العرضي بس، فالفيديو هيتولّد عرضي.")
+        orientation = "landscape"
+    try:
+        return gen.generate(
+            model_key, prompt, negative, steps, frames, seed,
+            orientation=orientation, speech=speech, voice=voice,
+            rate=rate, pitch=pitch, progress=progress,
+        )
     except Exception as e:  # show a friendly error in the UI
+        raise gr.Error(str(e))
+
+
+def preview(speech, voice, rate, pitch):
+    try:
+        return synthesize(speech, voice, rate, pitch)
+    except Exception as e:
         raise gr.Error(str(e))
 
 
@@ -173,11 +209,26 @@ with gr.Blocks(title="Salah Ai", theme=THEME, css=CSS, js=FORCE_DARK) as demo:
                 placeholder="A cinematic shot of a camel walking by the pyramids at sunset, golden light, dust in the air...",
             )
             gr.Examples(EXAMPLES, inputs=prompt, label="جرّب أمثلة جاهزة")
-            model = gr.Dropdown(CHOICES, value="wan-1.3b", label="الموديل")
+            model = gr.Dropdown(CHOICES, value=DEFAULT, label="الموديل")
+            orientation = gr.Radio(ORIENTATIONS, value="landscape", label="شكل الفيديو")
+
+            with gr.Accordion("🎙️ تعليق صوتي عربي (اختياري)", open=False):
+                speech = gr.Textbox(
+                    lines=3,
+                    label="الكلام اللي الصوت هيقوله (سيبه فاضي لو مش عايز صوت)",
+                    placeholder="أهلاً بيك في موقع صلاح، هنا تقدر تحوّل أفكارك لفيديو.",
+                )
+                voice = gr.Dropdown(VOICE_CHOICES, value="ar-SA-HamedNeural", label="الصوت")
+                with gr.Row():
+                    rate = gr.Slider(-50, 50, value=0, step=5, label="السرعة (%)")
+                    pitch = gr.Slider(-30, 30, value=0, step=2, label="درجة الصوت (Hz)")
+                prev_btn = gr.Button("🔊 جرّب الصوت", size="sm")
+                prev_audio = gr.Audio(label="معاينة الصوت", interactive=False)
+
             with gr.Accordion("⚙️ إعدادات متقدمة", open=False):
                 negative = gr.Textbox(lines=2, label="Negative prompt (اللي مش عايزه)", value=DEFAULT_NEGATIVE)
-                steps = gr.Slider(10, 60, value=MODELS["wan-1.3b"]["steps"], step=1, label="Steps (جودة أعلى = وقت أطول)")
-                frames = gr.Slider(17, 121, value=MODELS["wan-1.3b"]["frames"], step=8, label="عدد الفريمات (طول الفيديو)")
+                steps = gr.Slider(10, 60, value=MODELS[DEFAULT]["steps"], step=1, label="Steps (جودة أعلى = وقت أطول)")
+                frames = gr.Slider(17, 121, value=MODELS[DEFAULT]["frames"], step=8, label="عدد الفريمات (طول الفيديو)")
                 seed = gr.Number(value=-1, precision=0, label="Seed (-1 = عشوائي)")
             btn = gr.Button("✨ ولّد الفيديو", variant="primary", elem_id="go")
 
@@ -189,7 +240,12 @@ with gr.Blocks(title="Salah Ai", theme=THEME, css=CSS, js=FORCE_DARK) as demo:
     gr.HTML(FOOT)
 
     model.change(on_model_change, model, [steps, frames])
-    btn.click(run, [model, prompt, negative, steps, frames, seed], out)
+    prev_btn.click(preview, [speech, voice, rate, pitch], prev_audio)
+    btn.click(
+        run,
+        [model, orientation, prompt, negative, steps, frames, seed, speech, voice, rate, pitch],
+        out,
+    )
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
