@@ -1,4 +1,4 @@
-"""Ai Vid - واجهة ويب بسيطة لتوليد فيديوهات بالذكاء الاصطناعي (مجانًا وعلى جهازك)."""
+"""Salah Ai - مولّد فيديوهات بالذكاء الاصطناعي. مجاني 100% وبيشتغل على جهازك."""
 import argparse
 
 import gradio as gr
@@ -9,11 +9,150 @@ from aivid.models import MODELS, DEFAULT_NEGATIVE
 gen = VideoGenerator()
 CHOICES = [(v["label"], k) for k, v in MODELS.items()]
 
+EXAMPLES = [
+    "A cinematic aerial shot of the pyramids of Giza at golden hour, drifting dust, warm light, ultra detailed",
+    "A futuristic city at night, neon reflections on wet streets, flying cars, slow camera push-in",
+    "A fluffy white cat chasing a butterfly through a sunlit garden, shallow depth of field, soft bokeh",
+    "Ocean waves crashing on dark rocks at sunrise, dramatic clouds, slow motion, 4k nature documentary",
+]
+
+# ---------------------------------------------------------------- theme
+_light_dark = dict(
+    body_background_fill="#07070f",
+    body_text_color="#e8e8f5",
+    background_fill_primary="#0e0e1b",
+    background_fill_secondary="#0b0b16",
+    block_background_fill="rgba(20,20,38,0.72)",
+    block_border_color="rgba(255,255,255,0.08)",
+    block_border_width="1px",
+    block_label_text_color="#a5a7c4",
+    block_title_text_color="#f3f3ff",
+    input_background_fill="#0a0a14",
+    input_border_color="rgba(255,255,255,0.10)",
+    input_border_color_focus="#8b5cf6",
+    border_color_primary="rgba(255,255,255,0.08)",
+    button_primary_background_fill="linear-gradient(90deg,#7c3aed 0%,#06b6d4 100%)",
+    button_primary_background_fill_hover="linear-gradient(90deg,#8b5cf6 0%,#22d3ee 100%)",
+    button_primary_text_color="#ffffff",
+    button_secondary_background_fill="rgba(255,255,255,0.06)",
+    button_secondary_text_color="#e8e8f5",
+    slider_color="#8b5cf6",
+)
+THEME = gr.themes.Base(
+    primary_hue="violet",
+    secondary_hue="cyan",
+    neutral_hue="slate",
+    radius_size=gr.themes.sizes.radius_lg,
+    font=[gr.themes.GoogleFont("Cairo"), gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"],
+).set(**_light_dark, **{k + "_dark": v for k, v in _light_dark.items()})
+
+CSS = """
+.gradio-container{
+  max-width:1180px !important; margin:auto !important;
+  background:
+    radial-gradient(900px 480px at 85% -10%, rgba(124,58,237,.28), transparent 60%),
+    radial-gradient(800px 460px at -5% 10%, rgba(6,182,212,.20), transparent 55%),
+    #07070f !important;
+}
+footer{display:none !important}
+
+/* ---------- hero ---------- */
+.hero{text-align:center; padding:46px 16px 26px}
+.brand{display:inline-flex; align-items:center; gap:12px; font-size:1.5rem; font-weight:800; letter-spacing:.3px}
+.logo{
+  width:46px; height:46px; border-radius:14px; display:grid; place-items:center; font-size:1.5rem; color:#fff;
+  background:linear-gradient(135deg,#7c3aed,#06b6d4); box-shadow:0 8px 30px rgba(124,58,237,.55);
+}
+.brand b{background:linear-gradient(90deg,#a78bfa,#22d3ee); -webkit-background-clip:text; background-clip:text; color:transparent}
+.badge{
+  font-size:.78rem; font-weight:700; padding:5px 12px; border-radius:999px; color:#a7f3d0;
+  background:rgba(16,185,129,.14); border:1px solid rgba(16,185,129,.4);
+}
+.hero h1{
+  margin:22px 0 10px; font-size:clamp(1.9rem,4.4vw,3.2rem); line-height:1.25; font-weight:800;
+  background:linear-gradient(90deg,#ffffff 0%,#c4b5fd 50%,#67e8f9 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero p{color:#a5a7c4; font-size:1.05rem; max-width:680px; margin:0 auto 20px}
+.chips{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
+.chips span{
+  padding:8px 16px; border-radius:999px; font-size:.9rem; color:#d6d6ee;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09); backdrop-filter:blur(6px);
+}
+
+/* ---------- cards ---------- */
+.card{
+  border-radius:20px !important; padding:6px !important;
+  background:rgba(20,20,38,.62) !important; backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.08) !important;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);
+}
+.card-title{font-weight:700; font-size:1.05rem; color:#f3f3ff; margin:6px 4px 2px}
+
+/* inputs: let the browser pick LTR/RTL per text */
+textarea, input[type=text]{unicode-bidi:plaintext; text-align:start}
+textarea:focus, input:focus{box-shadow:0 0 0 3px rgba(139,92,246,.28) !important}
+
+/* ---------- generate button ---------- */
+#go{
+  height:56px; font-size:1.1rem; font-weight:800; border:none !important; border-radius:16px !important;
+  box-shadow:0 10px 34px rgba(124,58,237,.45); transition:transform .15s, box-shadow .15s;
+}
+#go:hover{transform:translateY(-2px); box-shadow:0 14px 42px rgba(6,182,212,.45)}
+
+/* ---------- output ---------- */
+#out{border-radius:18px !important; overflow:hidden; min-height:320px}
+.tips{color:#a5a7c4; font-size:.92rem; line-height:1.9; padding:4px 10px 10px}
+.tips b{color:#c4b5fd}
+
+.foot{text-align:center; color:#6f7191; font-size:.85rem; padding:26px 0 10px}
+.foot a{color:#a78bfa; text-decoration:none}
+"""
+
+HERO = """
+<div class="hero">
+  <div class="brand">
+    <span class="logo">✦</span>
+    <span>Salah <b>Ai</b></span>
+    <span class="badge">مجاني 100%</span>
+  </div>
+  <h1>حوّل كلامك لفيديو بالذكاء الاصطناعي</h1>
+  <p>اكتب وصف المشهد وسيب الباقي علينا. من غير اشتراك، من غير حدود، وكل حاجة بتشتغل على جهازك.</p>
+  <div class="chips">
+    <span>🔓 مفتوح المصدر</span>
+    <span>💻 بيشتغل على جهازك</span>
+    <span>🚫 من غير اشتراكات</span>
+    <span>🎞️ 3 موديلات للاختيار</span>
+  </div>
+</div>
+"""
+
+TIPS = """
+<div class="tips">
+  <b>إزاي تطلع أحسن فيديو؟</b><br>
+  • اكتب الوصف بالإنجليزي وكون تفصيلي: <b>الشخصية + الحركة + الإضاءة + زاوية الكاميرا</b>.<br>
+  • أضف كلمات زي <b>cinematic, 4k, slow motion, golden hour</b> لجودة أعلى.<br>
+  • لو الذاكرة خلصت: قلل عدد الفريمات أو اختار موديل <b>CogVideoX</b>.<br>
+  • أول مرة بتحمّل الموديل من الإنترنت (مرة واحدة بس).
+</div>
+"""
+
+FOOT = """
+<div class="foot">
+  Salah Ai · مجاني للأبد · مبني على موديلات مفتوحة المصدر
+  (<a href="https://huggingface.co/Wan-AI" target="_blank">Wan</a> ·
+  <a href="https://huggingface.co/Lightricks" target="_blank">LTX-Video</a> ·
+  <a href="https://huggingface.co/THUDM" target="_blank">CogVideoX</a>)
+</div>
+"""
+
+FORCE_DARK = "() => { document.body.classList.add('dark'); }"
+
 
 def run(model_key, prompt, negative, steps, frames, seed, progress=gr.Progress()):
     try:
         return gen.generate(model_key, prompt, negative, steps, frames, seed, progress)
-    except Exception as e:  # show friendly error in the UI
+    except Exception as e:  # show a friendly error in the UI
         raise gr.Error(str(e))
 
 
@@ -22,24 +161,32 @@ def on_model_change(key):
     return c["steps"], c["frames"]
 
 
-with gr.Blocks(title="Ai Vid") as demo:
-    gr.Markdown("# 🎬 Ai Vid\nاكتب وصف المشهد (يفضل بالإنجليزي) وهيتحول لفيديو. مجاني 100% وبيشتغل على جهازك.")
-    with gr.Row():
-        with gr.Column():
-            model = gr.Dropdown(CHOICES, value="wan-1.3b", label="الموديل")
+with gr.Blocks(title="Salah Ai", theme=THEME, css=CSS, js=FORCE_DARK) as demo:
+    gr.HTML(HERO)
+
+    with gr.Row(equal_height=False):
+        with gr.Column(scale=5, elem_classes="card"):
+            gr.HTML('<div class="card-title">✍️ اوصف الفيديو</div>')
             prompt = gr.Textbox(
-                lines=4,
-                label="وصف الفيديو (Prompt)",
-                placeholder="A cinematic shot of a camel walking by the pyramids at sunset, golden light, dust in the air",
+                lines=5,
+                show_label=False,
+                placeholder="A cinematic shot of a camel walking by the pyramids at sunset, golden light, dust in the air...",
             )
-            negative = gr.Textbox(lines=2, label="Negative prompt", value=DEFAULT_NEGATIVE)
-            with gr.Accordion("إعدادات متقدمة", open=False):
-                steps = gr.Slider(10, 60, value=MODELS["wan-1.3b"]["steps"], step=1, label="Steps")
-                frames = gr.Slider(17, 121, value=MODELS["wan-1.3b"]["frames"], step=8, label="عدد الفريمات")
+            gr.Examples(EXAMPLES, inputs=prompt, label="جرّب أمثلة جاهزة")
+            model = gr.Dropdown(CHOICES, value="wan-1.3b", label="الموديل")
+            with gr.Accordion("⚙️ إعدادات متقدمة", open=False):
+                negative = gr.Textbox(lines=2, label="Negative prompt (اللي مش عايزه)", value=DEFAULT_NEGATIVE)
+                steps = gr.Slider(10, 60, value=MODELS["wan-1.3b"]["steps"], step=1, label="Steps (جودة أعلى = وقت أطول)")
+                frames = gr.Slider(17, 121, value=MODELS["wan-1.3b"]["frames"], step=8, label="عدد الفريمات (طول الفيديو)")
                 seed = gr.Number(value=-1, precision=0, label="Seed (-1 = عشوائي)")
-            btn = gr.Button("ولّد الفيديو 🚀", variant="primary")
-        with gr.Column():
-            out = gr.Video(label="النتيجة")
+            btn = gr.Button("✨ ولّد الفيديو", variant="primary", elem_id="go")
+
+        with gr.Column(scale=6, elem_classes="card"):
+            gr.HTML('<div class="card-title">🎬 النتيجة</div>')
+            out = gr.Video(show_label=False, elem_id="out", autoplay=True)
+            gr.HTML(TIPS)
+
+    gr.HTML(FOOT)
 
     model.change(on_model_change, model, [steps, frames])
     btn.click(run, [model, prompt, negative, steps, frames, seed], out)

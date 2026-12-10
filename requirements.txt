@@ -7,4 +7,4 @@ ftfy
 imageio
 imageio-ffmpeg
 opencv-python-headless
-gradio>=4.44.0
+gradio>=4.44.0,<6.0

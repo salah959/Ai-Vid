@@ -1,1 +1,1 @@
-"""Ai Vid - free, local AI video generation."""
+"""Salah Ai - free, local AI video generation."""
