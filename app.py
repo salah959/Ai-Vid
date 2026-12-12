@@ -8,7 +8,6 @@ from aivid.models import MODELS, DEFAULT_NEGATIVE
 from aivid.voice import VOICES, synthesize
 
 gen = VideoGenerator()
-CHOICES = [(v["label"], k) for k, v in MODELS.items()]
 
 EXAMPLES = [
     "A cinematic aerial shot of the pyramids of Giza at golden hour, drifting dust, warm light, ultra detailed",
@@ -155,19 +154,27 @@ ORIENTATIONS = [("🖥️ عرضي (16:9)", "landscape"), ("📱 طولي (9:16)
 VOICE_CHOICES = [(label, key) for key, label in VOICES.items()]
 
 
-def default_model():
-    """T4-class GPUs (compute capability < 8) do best with CogVideoX; stronger cards get Wan."""
+def _gpu_major():
     try:
         import torch
 
-        if torch.cuda.is_available() and torch.cuda.get_device_capability()[0] < 8:
-            return "cogvideox-2b"
+        if torch.cuda.is_available():
+            return torch.cuda.get_device_capability()[0]
     except Exception:
         pass
-    return "wan-1.3b"
+    return None
 
 
-DEFAULT = default_model()
+# T4-class GPUs (compute capability < 8) don't do bf16 well and Colab free has ~12 GB RAM:
+# only CogVideoX-2B (fp16, low-RAM path) is reliable there, so it is the only one offered.
+_major = _gpu_major()
+AVAILABLE = ["cogvideox-2b"] if (_major is not None and _major < 8) else list(MODELS)
+DEFAULT = AVAILABLE[0] if len(AVAILABLE) == 1 else "wan-1.3b"
+CHOICES = [(MODELS[k]["label"], k) for k in AVAILABLE]
+MODEL_INFO = (
+    "على كارت T4 بيظهر موديل واحد بس لأنه الوحيد اللي بيشتغل بثبات عليه."
+    if len(AVAILABLE) == 1 else None
+)
 
 
 def run(model_key, orientation, prompt, negative, steps, frames, seed,
@@ -209,7 +216,7 @@ with gr.Blocks(title="Salah Ai", theme=THEME, css=CSS, js=FORCE_DARK) as demo:
                 placeholder="A cinematic shot of a camel walking by the pyramids at sunset, golden light, dust in the air...",
             )
             gr.Examples(EXAMPLES, inputs=prompt, label="جرّب أمثلة جاهزة")
-            model = gr.Dropdown(CHOICES, value=DEFAULT, label="الموديل")
+            model = gr.Dropdown(CHOICES, value=DEFAULT, label="الموديل", info=MODEL_INFO)
             orientation = gr.Radio(ORIENTATIONS, value="landscape", label="شكل الفيديو")
 
             with gr.Accordion("🎙️ تعليق صوتي عربي (اختياري)", open=False):
